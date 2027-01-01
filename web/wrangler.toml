@@ -1,0 +1,5 @@
+# Cloudflare Pages configuration — Harbor View web application
+# Deploy with: wrangler pages deploy dist
+# NOTE: Do not add account_id here. Set it via CLOUDFLARE_ACCOUNT_ID env var.
+name = "harbor-view-web"
+pages_build_output_dir = "dist"

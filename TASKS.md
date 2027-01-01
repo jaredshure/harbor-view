@@ -101,7 +101,7 @@ below for specifics.**
 
 ---
 
-## Notes
+## Notes (1.x)
 
 - Tasks 003 and 005 likely carry the most product judgment (data source
   choice; visual identity) and may be worth pausing on for explicit
@@ -109,3 +109,67 @@ below for specifics.**
 - This list will evolve. Update it as tasks are completed or as scope
   is refined — but keep changes to scope consistent with
   `PRODUCT_SPEC.md`.
+- The 1.x implementation is tagged at **v1.0.0** and is preserved
+  alongside the 2.0 web development.
+
+---
+
+## Harbor View 2.0 Web Application
+
+Architecture approved in January 2027. See `docs/` for the full
+architecture proposal (Rev 2). Work proceeds through these milestones.
+Milestones are independent and each is testable with simulated data.
+
+- [~] **M1** — Complete frontend with deterministic simulated data.
+  Both Living Harbor and Harbor & Air views. No live data, no backend,
+  no hardware. Cloudflare Pages configuration in place. Deployable to
+  a dev URL. See `web/` directory.
+  - TypeScript + Vite SPA in `web/src/`
+  - Six simulated scenarios covering: empty ocean, single cruise ship arrival,
+    multiple cruise ships, dense aircraft, stale data, full fleet
+  - Living Harbor: placeholder coastal background (replaceable with real
+    photograph), photorealistic cruise ship sprites, dead-reckoning
+    animation, info bar
+  - Harbor & Air: Canvas coastline with Port Everglades inlet, NOAA-style
+    vessel glyphs, aircraft markers, labels, depth contours, scale bar
+  - View switching (Tab), scenario cycling (← →), full-screen (F)
+  - Staleness indicator for positions beyond the dead-reckoning cap
+  - **Test criterion**: both views render correctly at 1920×1080 in kiosk
+    mode with simulated data; Cloudflare Pages URL accessible.
+
+- [ ] **M2** — Cloudflare backend + data contract wired up.
+  Cloudflare Workers + D1 schema deployed. Normalized ingest API
+  (`/api/ingest/vessels`, `/api/ingest/aircraft`) with bearer-token auth.
+  A standalone Python push script drives simulated data through the CF
+  pipeline. Frontend switches from static JSON to polling the API.
+  - **Test criterion**: `curl /api/vessels` returns snapshot from D1;
+    staleness indicator activates when push script is stopped.
+
+- [ ] **M3** — First live data: aviation (cloud-only, no hardware).
+  `AircraftProvider` and `Aircraft` model. An aviation data provider
+  (evaluated: ADSB.lol, ADSB.fi, OpenSky, others — daily quotas and
+  permitted usage reviewed before selection). `CloudflarePublisher`
+  integration. Graceful degradation when source is unavailable.
+  - **Test criterion**: real aircraft appear in Harbor & Air within Fort
+    Lauderdale airspace; aircraft layer hides cleanly when source is down.
+
+- [ ] **M4** — Marine data provider (TBD).
+  AIS transport adapter behind the existing `VesselProvider` interface.
+  Provider selected once M3 is complete. VesselCache and all message-
+  parsing logic unchanged. Living Harbor gets its first live cruise ships.
+  - **Test criterion**: live vessels visible in both views; provider
+    swappable via env var, not code.
+
+- [ ] **M5** — Raspberry Pi integration (Config B / C, optional).
+  `CloudflarePublisher` runs alongside the existing Pi refresh loop. Pi
+  continues to drive local HDMI/e-ink display (unchanged). Local RTL-SDR
+  reception (Config C) is conditional on hardware availability.
+  - **Test criterion**: Pi drives both local display and CF web display
+    simultaneously; stopping publisher doesn't affect local display.
+
+- [ ] **M6** — Polish and kiosk hardening.
+  Chromium kiosk mode configuration. Animation refinements (position lerp
+  on data arrival, correct staleness fade). Typography/palette review at
+  1920×1080 at viewing distance. Harbor & Air: evaluate MapLibre GL JS
+  upgrade if Canvas coastline detail is insufficient. Custom domain if
+  desired. 48-hour unattended run with no manual intervention.
