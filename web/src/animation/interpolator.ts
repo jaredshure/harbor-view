@@ -5,6 +5,13 @@
  * refreshes — not a truth claim about current position. Authoritative
  * values (info bar, labels) always show the last server-reported data.
  * Stale positions are visually distinguished after the cap is reached.
+ *
+ * Course over ground (COG) is preferred over heading for positional
+ * extrapolation. Heading describes where the bow points; COG describes
+ * the actual track through the water — the right input for position math.
+ *
+ * When new data arrives with a position that differs from where dead-reckoning
+ * placed the vessel, a short lerp smooths the transition rather than snapping.
  */
 
 import { SimVessel, Aircraft } from '../types.js';
@@ -25,74 +32,50 @@ export interface DeadReckPosition {
   ageSec: number;
 }
 
-/** State for one tracked vessel. */
 interface VesselState {
   mmsi: string;
   lat: number;
   lon: number;
-  headingDeg: number;
+  cogDeg: number;   // course over ground — used for positional DR
   speedKn: number;
   positionTimestamp: number;
-  capMinutes: number;
+  // Lerp state: smooths position jumps when new data arrives
+  lerpFromLat: number | null;
+  lerpFromLon: number | null;
+  lerpStartMs: number | null;
 }
 
-/** State for one tracked aircraft. */
 interface AircraftState {
   icao24: string;
   lat: number;
   lon: number;
-  headingDeg: number;
+  cogDeg: number;
   speedKn: number;
   positionTimestamp: number;
-  capMinutes: number;
+  lerpFromLat: number | null;
+  lerpFromLon: number | null;
+  lerpStartMs: number | null;
 }
 
-function advancePosition(
+export function advancePosition(
   lat: number,
   lon: number,
-  headingDeg: number,
+  cogDeg: number,
   speedKn: number,
   elapsedSec: number,
 ): [number, number] {
   const distM = speedKn * KNOTS_TO_MPS * elapsedSec;
-  const hdgRad = (headingDeg * Math.PI) / 180;
-  // Approximate: works well for distances up to ~50 km
-  const dLat = (distM * Math.cos(hdgRad)) / 111_320;
+  const cogRad = (cogDeg * Math.PI) / 180;
+  // Flat-earth approximation — accurate to within 0.1% for distances < 50 km
+  const dLat = (distM * Math.cos(cogRad)) / 111_320;
   const dLon =
-    (distM * Math.sin(hdgRad)) /
+    (distM * Math.sin(cogRad)) /
     (111_320 * Math.cos((lat * Math.PI) / 180));
   return [lat + dLat, lon + dLon];
 }
 
-function queryPosition(
-  state: VesselState | AircraftState,
-  nowMs: number,
-  capMinutes: number,
-  staleThresholdMs: number,
-): DeadReckPosition {
-  const ageSec = (nowMs - state.positionTimestamp) / 1000;
-  const capSec = capMinutes * 60;
-  const isStale = nowMs - state.positionTimestamp > staleThresholdMs;
-
-  if (ageSec >= capSec) {
-    return {
-      lat: state.lat,
-      lon: state.lon,
-      isStale: true,
-      isCapped: true,
-      ageSec,
-    };
-  }
-
-  const [lat, lon] = advancePosition(
-    state.lat,
-    state.lon,
-    state.headingDeg,
-    state.speedKn,
-    ageSec,
-  );
-
-  return { lat, lon, isStale, isCapped: false, ageSec };
+function smoothstep(t: number): number {
+  return t * t * (3 - 2 * t);
 }
 
 export class VesselInterpolator {
@@ -100,7 +83,8 @@ export class VesselInterpolator {
 
   update(vessel: SimVessel): void {
     const existing = this.states.get(vessel.mmsi);
-    const heading = vessel.heading_deg ?? vessel.course_over_ground ?? 0;
+    // Prefer COG for movement math; fall back to heading if COG absent
+    const cog = vessel.course_over_ground ?? vessel.heading_deg ?? 0;
     const speed = vessel.speed_over_ground ?? 0;
 
     if (!existing) {
@@ -108,33 +92,82 @@ export class VesselInterpolator {
         mmsi: vessel.mmsi,
         lat: vessel.latitude,
         lon: vessel.longitude,
-        headingDeg: heading,
+        cogDeg: cog,
         speedKn: speed,
         positionTimestamp: vessel.position_timestamp,
-        capMinutes: ANIMATION.vesselDeadreckCapMinutes,
+        lerpFromLat: null,
+        lerpFromLon: null,
+        lerpStartMs: null,
       });
       return;
     }
 
     // Only update if the incoming data is newer
-    if (vessel.position_timestamp > existing.positionTimestamp) {
-      existing.lat = vessel.latitude;
-      existing.lon = vessel.longitude;
-      existing.headingDeg = heading;
-      existing.speedKn = speed;
-      existing.positionTimestamp = vessel.position_timestamp;
+    if (vessel.position_timestamp <= existing.positionTimestamp) return;
+
+    const nowMs = Date.now();
+    const ageSec = (nowMs - existing.positionTimestamp) / 1000;
+    const capSec = ANIMATION.vesselDeadreckCapMinutes * 60;
+
+    // Capture current DR position to lerp from, preventing backward jumps
+    if (existing.speedKn > 0) {
+      const effectiveAge = Math.min(ageSec, capSec);
+      const [curLat, curLon] = advancePosition(
+        existing.lat, existing.lon, existing.cogDeg, existing.speedKn, effectiveAge,
+      );
+      const deltaLat = Math.abs(vessel.latitude - curLat);
+      const deltaLon = Math.abs(vessel.longitude - curLon);
+      if (deltaLat > 0.00005 || deltaLon > 0.00005) { // ~5 m threshold
+        existing.lerpFromLat = curLat;
+        existing.lerpFromLon = curLon;
+        existing.lerpStartMs = nowMs;
+      }
     }
+
+    existing.lat = vessel.latitude;
+    existing.lon = vessel.longitude;
+    existing.cogDeg = cog;
+    existing.speedKn = speed;
+    existing.positionTimestamp = vessel.position_timestamp;
   }
 
   getPosition(mmsi: string, nowMs: number): DeadReckPosition | null {
     const state = this.states.get(mmsi);
     if (!state) return null;
-    return queryPosition(
-      state,
-      nowMs,
-      ANIMATION.vesselDeadreckCapMinutes,
-      ANIMATION.vesselRefreshMs * ANIMATION.stalenessThresholdFactor,
+
+    const ageSec = (nowMs - state.positionTimestamp) / 1000;
+    const capSec = ANIMATION.vesselDeadreckCapMinutes * 60;
+    const staleThresholdMs = ANIMATION.vesselRefreshMs * ANIMATION.stalenessThresholdFactor;
+    const isStale = nowMs - state.positionTimestamp > staleThresholdMs;
+
+    if (ageSec >= capSec) {
+      return { lat: state.lat, lon: state.lon, isStale: true, isCapped: true, ageSec };
+    }
+
+    const [drLat, drLon] = advancePosition(
+      state.lat, state.lon, state.cogDeg, state.speedKn, ageSec,
     );
+
+    // Apply lerp if active — smoothly transition from pre-update DR to new DR
+    if (state.lerpFromLat !== null && state.lerpStartMs !== null && state.lerpFromLon !== null) {
+      const lerpElapsed = nowMs - state.lerpStartMs;
+      if (lerpElapsed < ANIMATION.positionLerpMs) {
+        const ease = smoothstep(Math.min(1, lerpElapsed / ANIMATION.positionLerpMs));
+        return {
+          lat: state.lerpFromLat + (drLat - state.lerpFromLat) * ease,
+          lon: state.lerpFromLon + (drLon - state.lerpFromLon) * ease,
+          isStale,
+          isCapped: false,
+          ageSec,
+        };
+      }
+      // Lerp complete — clear state
+      state.lerpFromLat = null;
+      state.lerpFromLon = null;
+      state.lerpStartMs = null;
+    }
+
+    return { lat: drLat, lon: drLon, isStale, isCapped: false, ageSec };
   }
 
   clear(): void {
@@ -153,7 +186,7 @@ export class AircraftInterpolator {
 
   update(aircraft: Aircraft): void {
     const existing = this.states.get(aircraft.icao24);
-    const heading = aircraft.heading_deg ?? aircraft.course_over_ground ?? 0;
+    const cog = aircraft.course_over_ground ?? aircraft.heading_deg ?? 0;
     const speed = aircraft.speed_over_ground ?? 0;
 
     if (!existing) {
@@ -161,32 +194,78 @@ export class AircraftInterpolator {
         icao24: aircraft.icao24,
         lat: aircraft.latitude,
         lon: aircraft.longitude,
-        headingDeg: heading,
+        cogDeg: cog,
         speedKn: speed,
         positionTimestamp: aircraft.position_timestamp,
-        capMinutes: ANIMATION.aircraftDeadreckCapMinutes,
+        lerpFromLat: null,
+        lerpFromLon: null,
+        lerpStartMs: null,
       });
       return;
     }
 
-    if (aircraft.position_timestamp > existing.positionTimestamp) {
-      existing.lat = aircraft.latitude;
-      existing.lon = aircraft.longitude;
-      existing.headingDeg = heading;
-      existing.speedKn = speed;
-      existing.positionTimestamp = aircraft.position_timestamp;
+    if (aircraft.position_timestamp <= existing.positionTimestamp) return;
+
+    const nowMs = Date.now();
+    const ageSec = (nowMs - existing.positionTimestamp) / 1000;
+    const capSec = ANIMATION.aircraftDeadreckCapMinutes * 60;
+
+    if (existing.speedKn > 0) {
+      const effectiveAge = Math.min(ageSec, capSec);
+      const [curLat, curLon] = advancePosition(
+        existing.lat, existing.lon, existing.cogDeg, existing.speedKn, effectiveAge,
+      );
+      const deltaLat = Math.abs(aircraft.latitude - curLat);
+      const deltaLon = Math.abs(aircraft.longitude - curLon);
+      if (deltaLat > 0.00005 || deltaLon > 0.00005) {
+        existing.lerpFromLat = curLat;
+        existing.lerpFromLon = curLon;
+        existing.lerpStartMs = nowMs;
+      }
     }
+
+    existing.lat = aircraft.latitude;
+    existing.lon = aircraft.longitude;
+    existing.cogDeg = cog;
+    existing.speedKn = speed;
+    existing.positionTimestamp = aircraft.position_timestamp;
   }
 
   getPosition(icao24: string, nowMs: number): DeadReckPosition | null {
     const state = this.states.get(icao24);
     if (!state) return null;
-    return queryPosition(
-      state,
-      nowMs,
-      ANIMATION.aircraftDeadreckCapMinutes,
-      ANIMATION.aircraftRefreshMs * ANIMATION.stalenessThresholdFactor,
+
+    const ageSec = (nowMs - state.positionTimestamp) / 1000;
+    const capSec = ANIMATION.aircraftDeadreckCapMinutes * 60;
+    const staleThresholdMs = ANIMATION.aircraftRefreshMs * ANIMATION.stalenessThresholdFactor;
+    const isStale = nowMs - state.positionTimestamp > staleThresholdMs;
+
+    if (ageSec >= capSec) {
+      return { lat: state.lat, lon: state.lon, isStale: true, isCapped: true, ageSec };
+    }
+
+    const [drLat, drLon] = advancePosition(
+      state.lat, state.lon, state.cogDeg, state.speedKn, ageSec,
     );
+
+    if (state.lerpFromLat !== null && state.lerpStartMs !== null && state.lerpFromLon !== null) {
+      const lerpElapsed = nowMs - state.lerpStartMs;
+      if (lerpElapsed < ANIMATION.positionLerpMs) {
+        const ease = smoothstep(Math.min(1, lerpElapsed / ANIMATION.positionLerpMs));
+        return {
+          lat: state.lerpFromLat + (drLat - state.lerpFromLat) * ease,
+          lon: state.lerpFromLon + (drLon - state.lerpFromLon) * ease,
+          isStale,
+          isCapped: false,
+          ageSec,
+        };
+      }
+      state.lerpFromLat = null;
+      state.lerpFromLon = null;
+      state.lerpStartMs = null;
+    }
+
+    return { lat: drLat, lon: drLon, isStale, isCapped: false, ageSec };
   }
 
   clear(): void {

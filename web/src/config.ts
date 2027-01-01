@@ -17,6 +17,11 @@ export const CHART = {
 
 /**
  * Living Harbor view calibration.
+ *
+ * Living Harbor is animated photographic artwork driven by real marine traffic.
+ * Ships are positioned approximately based on their longitude (east-west progress
+ * through the viewing zone) rather than optically precise projection.
+ *
  * Replace these constants with values derived from the actual photograph.
  * All geometric relationships come from these values alone — no code changes
  * needed when substituting the real image.
@@ -32,19 +37,38 @@ export const LIVING_HARBOR = {
   horizonFrac: 0.52,
 
   /**
-   * Geographic extent at the horizon line.
-   * Ships at horizonLeftLon appear at the left edge of the canvas;
-   * ships at horizonRightLon appear at the right edge.
+   * A cruise ship must be within this geographic zone to qualify for display.
+   * Only the first qualifying ship is shown; it is retained until it leaves.
    */
-  horizonLeftLon: -80.175,
-  horizonRightLon: -80.030,
+  VIEWING_ZONE: {
+    minLat: 25.90,
+    maxLat: 26.40,
+    minLon: -80.12,  // just east of shore reference
+    maxLon: -79.95,  // ~9 NM east — visible horizon at this vantage
+  },
 
   /**
-   * Perspective scale for cruise ships.
-   * Apparent height = shipBaseScale * canvasHeight * exp(-shipDecayExp * distanceNm)
+   * Longitude range that maps to the full canvas width.
+   * Ships at frameLonLeft appear at the left edge; frameLonRight at the right edge.
+   * Should match VIEWING_ZONE min/max for the frame to contain all qualifying ships.
    */
-  shipBaseScale: 0.18,
-  shipDecayExp: 0.38,
+  frameLonLeft:  -80.12,
+  frameLonRight: -79.95,
+
+  /**
+   * Vertical position as a fraction of canvas height.
+   * Ships near frameLonLeft (close, western) appear lower; ships near
+   * frameLonRight (distant, eastern) appear higher (closer to horizon).
+   */
+  shipNearVerticalFrac: 0.80,
+  shipFarVerticalFrac:  0.63,
+
+  /**
+   * Sprite height as a fraction of canvas height.
+   * Close ships appear larger; distant ships smaller.
+   */
+  shipNearSizeFrac: 0.12,
+  shipFarSizeFrac:  0.04,
 
   /** Height of the info bar strip in CSS pixels at 1080p. */
   infoBarHeight: 72,
@@ -66,4 +90,10 @@ export const ANIMATION = {
   /** Expected refresh intervals — used only for staleness threshold math. */
   vesselRefreshMs: 30_000,
   aircraftRefreshMs: 10_000,
+
+  /**
+   * Duration of the position lerp when new data arrives with a different
+   * position than dead-reckoning predicted. Smooths over backward jumps.
+   */
+  positionLerpMs: 1_500,
 } as const;

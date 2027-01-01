@@ -93,6 +93,13 @@ export class HarborAirView {
   private aircraftInterp = new AircraftInterpolator();
   private currentSnapshot: Snapshot | null = null;
 
+  /** Clear interpolation state. Call before applying a new scenario. */
+  reset(): void {
+    this.vesselInterp.clear();
+    this.aircraftInterp.clear();
+    this.currentSnapshot = null;
+  }
+
   updateSnapshot(snapshot: Snapshot): void {
     this.currentSnapshot = snapshot;
     for (const v of snapshot.vessels) this.vesselInterp.update(v);

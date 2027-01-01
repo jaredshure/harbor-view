@@ -140,7 +140,7 @@ export function drawAircraftGlyph(
  * Draw a cruise ship profile silhouette for the Living Harbor view.
  *
  * This is a side-on view, not an overhead chart glyph. The ship is drawn
- * facing right (east / heading 90°). Flip horizontally for westbound ships.
+ * facing right by default; pass faceRight=false to flip it left.
  *
  * spriteWidth, spriteHeight: the bounding box to fill.
  */
@@ -150,15 +150,13 @@ export function drawCruiseShipProfile(
   cy: number,
   spriteWidth: number,
   spriteHeight: number,
-  headingDeg: number,
+  faceRight: boolean,
   isStale: boolean,
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Ships heading west (225–315°) face left
-  const facingLeft = headingDeg > 180 && headingDeg <= 360;
-  if (facingLeft) ctx.scale(-1, 1);
+  if (!faceRight) ctx.scale(-1, 1);
 
   ctx.globalAlpha = isStale ? 0.38 : 0.92;
 
