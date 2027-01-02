@@ -52,11 +52,17 @@ resizeCanvas();
 
 function applyScenario(index: number): void {
   scenarioIndex = Math.max(0, Math.min(index, SCENARIOS.length - 1));
-  const snapshot = SCENARIOS[scenarioIndex].makeSnapshot();
-  // Reset interpolation state before loading a new scenario so stale DR
-  // positions from the previous scenario do not carry over.
+  const sc = SCENARIOS[scenarioIndex];
+
   livingHarborView.reset();
   harborAirView.reset();
+
+  // Enable parade mode if this scenario provides one
+  if (sc.makeParade) {
+    livingHarborView.setParade(sc.makeParade());
+  }
+
+  const snapshot = sc.makeSnapshot();
   livingHarborView.updateSnapshot(snapshot);
   harborAirView.updateSnapshot(snapshot);
   updateHUD();
@@ -147,7 +153,7 @@ function buildHUD(): void {
     color: rgba(200,215,220,0.50); font-size: 10px; text-align: right;
     line-height: 1.6; text-shadow: 0 1px 2px rgba(0,0,0,0.5);
   `;
-  hints.innerHTML = `Tab / V — switch view<br>← → / 1–7 — scenario<br>F — fullscreen<br>P — presentation`;
+  hints.innerHTML = `Tab / V — switch view<br>← → / 1–8 — scenario<br>F — fullscreen<br>P — presentation`;
 
   overlay.appendChild(viewLabel);
   overlay.appendChild(scenarioPicker);

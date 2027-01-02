@@ -11,6 +11,7 @@
  */
 
 import { SimVessel, Aircraft, Snapshot } from '../types.js';
+import { CruiseParade, ParadeShipSpec } from './parade.js';
 
 // ─── Vessel factory ──────────────────────────────────────────────────────────
 
@@ -195,6 +196,8 @@ export interface Scenario {
   label: string;
   description: string;
   makeSnapshot(): Snapshot;
+  /** If present, the Living Harbor view enters parade mode instead of snapshot mode. */
+  makeParade?(): CruiseParade;
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -310,6 +313,112 @@ export const SCENARIOS: Scenario[] = [
       };
     },
   },
+// parade appended below
 ];
+
+// ─── Cruise Parade ships ──────────────────────────────────────────────────────
+
+/**
+ * Six ships spanning four cruise lines and six artwork classes.
+ * Each carries fully-enriched identity and simulated voyage data.
+ * Positions are computed dynamically by CruiseParade — not set here.
+ */
+const PARADE_SHIPS: ParadeShipSpec[] = [
+  {
+    mmsi: '338234567', name: 'DISNEY DREAM',
+    vessel_type: 'cruise', ais_type_code: 35, call_sign: 'WDZT', flag: 'US',
+    length_m: 340, nav_status: 'underway',
+    heading_deg: 90, course_over_ground: 90, speed_over_ground: 14.0,
+    destination: 'NASSAU', origin: 'PORT EVERGLADES',
+    imo: '9434254', cruise_line: 'Disney Cruise Line', year_built: 2011,
+    passenger_capacity: 2500, stateroom_count: 1250, crew_count: 1458,
+    departed_port: 'Fort Everglades', departed_time: 'Jan 2, 4:00 PM',
+    next_port: 'Nassau, Bahamas', next_port_time: 'Jan 3, 8:00 AM',
+    nominalLat: 26.115, speedKn: 14.0, direction: 'outbound',
+  },
+  {
+    mmsi: '249303000', name: 'CELEBRITY EDGE',
+    vessel_type: 'cruise', ais_type_code: 35, call_sign: null, flag: 'MT',
+    length_m: 306, nav_status: 'underway',
+    heading_deg: 90, course_over_ground: 90, speed_over_ground: 21.0,
+    destination: 'SAN JUAN', origin: 'PORT EVERGLADES',
+    imo: '9776107', cruise_line: 'Celebrity Cruises', year_built: 2018,
+    passenger_capacity: 2910, stateroom_count: 1467, crew_count: 1320,
+    departed_port: 'Fort Everglades', departed_time: 'Jan 2, 4:30 PM',
+    next_port: 'San Juan, PR', next_port_time: 'Jan 3, 2:00 PM',
+    nominalLat: 26.118, speedKn: 21.0, direction: 'outbound',
+  },
+  {
+    mmsi: '311040600', name: 'WONDER OF THE SEAS',
+    vessel_type: 'cruise', ais_type_code: 35, call_sign: null, flag: 'BS',
+    length_m: 362, nav_status: 'underway',
+    heading_deg: 90, course_over_ground: 90, speed_over_ground: 22.0,
+    destination: 'COCOCAY', origin: 'PORT EVERGLADES',
+    imo: '9838905', cruise_line: 'Royal Caribbean International', year_built: 2022,
+    passenger_capacity: 5734, stateroom_count: 2867, crew_count: 2300,
+    departed_port: 'Fort Everglades', departed_time: 'Jan 2, 5:00 PM',
+    next_port: 'CocoCay, Bahamas', next_port_time: 'Jan 3, 9:00 AM',
+    nominalLat: 26.112, speedKn: 22.0, direction: 'outbound',
+  },
+  {
+    mmsi: '244820480', name: 'NIEUW STATENDAM',
+    vessel_type: 'cruise', ais_type_code: 35, call_sign: null, flag: 'NL',
+    length_m: 297, nav_status: 'underway',
+    heading_deg: 90, course_over_ground: 90, speed_over_ground: 19.0,
+    destination: 'HALF MOON CAY', origin: 'PORT EVERGLADES',
+    imo: '9778255', cruise_line: 'Holland America Line', year_built: 2018,
+    passenger_capacity: 2666, stateroom_count: 1357, crew_count: 1072,
+    departed_port: 'Fort Everglades', departed_time: 'Jan 2, 5:30 PM',
+    next_port: 'Half Moon Cay', next_port_time: 'Jan 3, 10:00 AM',
+    nominalLat: 26.120, speedKn: 19.0, direction: 'outbound',
+  },
+  {
+    mmsi: '311020900', name: 'DISCOVERY PRINCESS',
+    vessel_type: 'cruise', ais_type_code: 35, call_sign: null, flag: 'BS',
+    length_m: 330, nav_status: 'underway',
+    heading_deg: 90, course_over_ground: 90, speed_over_ground: 22.0,
+    destination: 'PRINCESS CAYS', origin: 'PORT EVERGLADES',
+    imo: '9849162', cruise_line: 'Princess Cruises', year_built: 2022,
+    passenger_capacity: 3660, stateroom_count: 1830, crew_count: 1346,
+    departed_port: 'Fort Everglades', departed_time: 'Jan 2, 6:00 PM',
+    next_port: 'Princess Cays', next_port_time: 'Jan 3, 11:00 AM',
+    nominalLat: 26.113, speedKn: 22.0, direction: 'outbound',
+  },
+  {
+    mmsi: '311040700', name: 'NAVIGATOR OF THE SEAS',
+    vessel_type: 'cruise', ais_type_code: 35, call_sign: null, flag: 'BS',
+    length_m: 311, nav_status: 'underway',
+    heading_deg: 90, course_over_ground: 90, speed_over_ground: 19.0,
+    destination: 'COZUMEL', origin: 'PORT EVERGLADES',
+    imo: '9227508', cruise_line: 'Royal Caribbean International', year_built: 2002,
+    passenger_capacity: 3807, stateroom_count: 1557, crew_count: 1213,
+    departed_port: 'Fort Everglades', departed_time: 'Jan 2, 6:30 PM',
+    next_port: 'Cozumel, Mexico', next_port_time: 'Jan 4, 8:00 AM',
+    nominalLat: 26.117, speedKn: 19.0, direction: 'outbound',
+  },
+];
+
+/** Build a fresh CruiseParade starting at now. */
+function makeParade(): CruiseParade {
+  return new CruiseParade(PARADE_SHIPS, Date.now());
+}
+
+/** Snapshot for Harbor & Air during the parade — commercial fleet only. */
+function makeParadeSnapshot(): Snapshot {
+  const now = Date.now();
+  return {
+    snapshot_at: now,
+    vessels: commercialFleet(now),
+    aircraft: aircraftFew(now),
+  };
+}
+
+SCENARIOS.push({
+  id: 'parade',
+  label: 'Cruise Parade',
+  description: 'Accelerated afternoon departures — six cruise lines, six ship classes. Loops continuously.',
+  makeSnapshot: makeParadeSnapshot,
+  makeParade,
+});
 
 export const DEFAULT_SCENARIO_INDEX = 0; // Disney Dream

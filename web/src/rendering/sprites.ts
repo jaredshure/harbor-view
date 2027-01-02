@@ -1,16 +1,19 @@
 /**
  * Cruise ship sprite loading and rendering.
  *
- * All sprites are right-facing transparent PNGs. Alpha bounds are detected
- * once after loading (using an offscreen canvas) so that size and waterline
- * placement are computed from the actual visible content rather than the
- * full padded image dimensions.
+ * Sprites are right-facing transparent PNGs loaded on demand by artwork class.
+ * Alpha bounds are detected once after loading (using an offscreen canvas) so
+ * that size and waterline placement are computed from actual visible content.
  *
- * Sprites are rendered with ctx.drawImage of the trimmed source region.
- * Left-facing ships are mirrored with a horizontal canvas flip.
+ * Fallback chain: if a class's sprite file fails to load, the class's
+ * configured fallback is tried. Three sprites ship with M1; the rest
+ * resolve through the fallback chain until a loaded sprite is found.
  */
 
 import type { SimVessel } from '../types.js';
+import { ARTWORK_BY_CLASS } from '../registry/artwork.js';
+import { resolveArtworkClass } from '../registry/index.js';
+import type { ArtworkClass } from '../registry/ships.js';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -26,38 +29,29 @@ interface AlphaBounds {
 export interface SpriteInfo {
   image: HTMLImageElement;
   bounds: AlphaBounds;
+  className: ArtworkClass;
 }
 
-export type SpriteName = 'disney' | 'celebrity' | 'royal-caribbean';
+// ─── Sprite cache ─────────────────────────────────────────────────────────────
 
-// ─── Sprite registry ──────────────────────────────────────────────────────────
-
-const SPRITE_URLS: Record<SpriteName, string> = {
-  'disney':          '/sprites/disney-cruise-ship.png',
-  'celebrity':       '/sprites/celebrity-cruise-ship.png',
-  'royal-caribbean': '/sprites/royal-caribbean-cruise-ship.png',
-};
-
-const _cache = new Map<SpriteName, SpriteInfo>();
-let _loadStarted = false;
+const _cache    = new Map<ArtworkClass, SpriteInfo>();
+const _failed   = new Set<ArtworkClass>();
+let   _loadStarted = false;
 
 // ─── Alpha bounds detection ───────────────────────────────────────────────────
 
 function detectAlphaBounds(img: HTMLImageElement): AlphaBounds {
   const W = img.naturalWidth;
   const H = img.naturalHeight;
-
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(img, 0, 0);
-
   const { data } = ctx.getImageData(0, 0, W, H);
-  const threshold = 16; // ignore near-transparent fringe pixels
+  const threshold = 16;
 
   let left = W, right = 0, top = H, bottom = 0;
-
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       if (data[(y * W + x) * 4 + 3] > threshold) {
@@ -68,58 +62,63 @@ function detectAlphaBounds(img: HTMLImageElement): AlphaBounds {
       }
     }
   }
-
   if (left > right || top > bottom) {
-    // Fully transparent (shouldn't happen with real sprites)
     return { left: 0, top: 0, right: W - 1, bottom: H - 1, trimWidth: W, trimHeight: H };
   }
-
   return { left, top, right, bottom, trimWidth: right - left + 1, trimHeight: bottom - top + 1 };
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-export function loadSprites(): void {
+/** Load all artwork sprites. Safe to call multiple times — loads only once. */
+export function loadArtworkSprites(): void {
   if (_loadStarted) return;
   _loadStarted = true;
 
-  for (const [name, url] of Object.entries(SPRITE_URLS) as [SpriteName, string][]) {
+  for (const entry of ARTWORK_BY_CLASS.values()) {
+    const className = entry.className;
     const img = new Image();
     img.onload = () => {
       const bounds = detectAlphaBounds(img);
-      _cache.set(name, { image: img, bounds });
+      _cache.set(className, { image: img, bounds, className });
     };
     img.onerror = () => {
-      console.warn(`[sprites] Failed to load sprite: ${url}`);
+      _failed.add(className);
     };
-    img.src = url;
+    img.src = entry.spritePath;
   }
 }
 
-export function getSprite(name: SpriteName): SpriteInfo | null {
-  return _cache.get(name) ?? null;
-}
+/** @deprecated Use loadArtworkSprites(). Kept for backward compatibility. */
+export const loadSprites = loadArtworkSprites;
 
-/** Select the appropriate sprite for a vessel based on name / cruise line. */
-export function getSpriteForVessel(vessel: SimVessel): SpriteInfo | null {
-  const lname = vessel.name.toLowerCase();
-  const lline = (vessel.cruise_line ?? '').toLowerCase();
+/**
+ * Get a loaded sprite for an artwork class, following the fallback chain.
+ * Returns null only when the class and all its fallbacks are not yet loaded.
+ */
+export function getArtworkSprite(className: ArtworkClass): SpriteInfo | null {
+  const cached = _cache.get(className);
+  if (cached) return cached;
 
-  if (lname.includes('disney') || lline.includes('disney')) {
-    return getSprite('disney');
-  }
-  if (lname.includes('celebrity') || lline.includes('celebrity')) {
-    return getSprite('celebrity');
-  }
-  if (
-    lname.includes('royal') || lline.includes('royal') ||
-    lname.includes('caribbean') || lline.includes('caribbean')
-  ) {
-    return getSprite('royal-caribbean');
+  if (_failed.has(className)) {
+    const entry = ARTWORK_BY_CLASS.get(className);
+    if (entry?.fallback) return getArtworkSprite(entry.fallback);
+    return null;
   }
 
-  // No matched sprite — caller will use the geometric placeholder
+  // Still loading — try fallback for now
+  const entry = ARTWORK_BY_CLASS.get(className);
+  if (entry?.fallback) return getArtworkSprite(entry.fallback);
   return null;
+}
+
+/**
+ * Select the appropriate sprite for a vessel using the registry, then
+ * artwork class resolution, then a heuristic fallback.
+ */
+export function getSpriteForVessel(vessel: SimVessel): SpriteInfo | null {
+  const artClass = resolveArtworkClass(vessel.mmsi, vessel.name, vessel.cruise_line);
+  return getArtworkSprite(artClass);
 }
 
 // ─── Rendering ────────────────────────────────────────────────────────────────
@@ -127,11 +126,11 @@ export function getSpriteForVessel(vessel: SimVessel): SpriteInfo | null {
 /**
  * Draw a ship sprite onto the canvas.
  *
- * @param centerX       Horizontal center of the ship on the canvas.
- * @param waterlineY    Where the hull bottom (waterline) should land.
- * @param targetWidth   Desired visible content width in canvas pixels.
- * @param faceRight     true → sprite as-is (right-facing); false → flip.
- * @param opacity       Overall opacity (use < 1 for stale ships).
+ * @param centerX     Horizontal center of the ship on the canvas.
+ * @param waterlineY  Where the hull bottom (waterline) should land.
+ * @param targetWidth Desired visible content width in canvas pixels.
+ * @param faceRight   true → sprite as-is (right-facing); false → flip.
+ * @param opacity     Overall opacity (use < 1 for stale or transition ships).
  */
 export function drawShipSprite(
   ctx: CanvasRenderingContext2D,
@@ -144,7 +143,7 @@ export function drawShipSprite(
 ): void {
   const { image, bounds } = sprite;
   const scale = targetWidth / bounds.trimWidth;
-  const visH = bounds.trimHeight * scale;
+  const visH  = bounds.trimHeight * scale;
 
   const drawX = centerX - targetWidth / 2;
   const drawY = waterlineY - visH;
@@ -153,16 +152,15 @@ export function drawShipSprite(
   ctx.globalAlpha = opacity;
 
   if (!faceRight) {
-    // Mirror horizontally around the ship's visual center
     ctx.transform(-1, 0, 0, 1, 2 * centerX, 0);
   }
 
   ctx.drawImage(
     image,
-    bounds.left, bounds.top,           // source: trimmed start
-    bounds.trimWidth, bounds.trimHeight, // source: trimmed size
-    drawX, drawY,                        // dest: top-left
-    targetWidth, visH,                   // dest: scaled size
+    bounds.left, bounds.top,
+    bounds.trimWidth, bounds.trimHeight,
+    drawX, drawY,
+    targetWidth, visH,
   );
 
   ctx.restore();

@@ -85,6 +85,51 @@ export const LIVING_HARBOR = {
   infoBarHeightFrac: 0.075,
 } as const;
 
+/**
+ * Ship sprite scaling — length-proportional display sizes.
+ *
+ * Disney Dream (339.5 m) is the visual reference: its sprite occupies
+ * shipWidthFrac of the canvas at 1920 × 1080 and is the approved visual
+ * baseline. All other ships scale linearly from that reference, clamped
+ * to the configured min/max so very small or very large ships still read
+ * clearly at this display size.
+ */
+export const SHIP_SCALE = {
+  /** Length of the reference ship (Disney Dream) in metres. */
+  referenceShipLengthM: 339.5,
+  /** Approved display width of the reference ship as a fraction of canvas width. */
+  referenceWidthFrac: 0.30,
+  /** Minimum allowed display width fraction (smallest ships). */
+  minWidthFrac: 0.18,
+  /** Maximum allowed display width fraction (largest ships). */
+  maxWidthFrac: 0.38,
+} as const;
+
+/**
+ * Cruise Parade configuration.
+ *
+ * The parade compresses a realistic afternoon of departures into
+ * an accelerated continuous loop. Speed is a real-time multiplier:
+ * at 20×, a 14-knot ship crosses the 9-NM visible ocean corridor in
+ * about 2.5 minutes of real time rather than 38 minutes.
+ */
+export const PARADE = {
+  /** Real-time multiplier for virtual time. */
+  speedMultiplier: 20,
+  /**
+   * Longitude offset beyond the frame edges where a ship first becomes
+   * visible / finally disappears. Controls entry/exit transition distance.
+   */
+  entryExitLonMargin: 0.03,
+  /**
+   * Fade zone: when a ship's longitude is within this many degrees of
+   * the frame edge, opacity is interpolated from 0 to 1 (or 1 to 0).
+   */
+  transitionLonWidth: 0.015,
+  /** Gap between ships as a fraction of the shortest crossing duration. */
+  gapFraction: 0.25,
+} as const;
+
 export const ANIMATION = {
   /** Stop dead-reckoning vessels after this many minutes with no update. */
   vesselDeadreckCapMinutes: 5,

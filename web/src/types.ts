@@ -71,6 +71,8 @@ export interface SimVessel extends VesselPosition, VesselIdentity {
   origin: string | null;
 
   // Enriched vessel identity (from registry or simulated)
+  /** IMO number, when known. Not always in the AIS stream; set from registry when matched. */
+  imo?: string;
   cruise_line?: string;
   year_built?: number;
   passenger_capacity?: number;

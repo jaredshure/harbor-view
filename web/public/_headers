@@ -1,10 +1,15 @@
 # Cloudflare Pages response headers — Harbor View web application
 #
 # Security headers applied to all responses.
-# Sprites and the background image are immutably cached (content never changes
-# between deployments for a given filename). The JS bundle uses Vite content
-# hashes so it can also be cached forever. Only index.html must not be cached
-# so that users always load the current entry point.
+#
+# Caching strategy:
+#   /assets/*  — Vite content-hashed filenames: immutable forever.
+#   /sprites/* — Unversioned filenames: 24-hour max-age so new artwork is
+#                picked up within a day after each deployment. No 'immutable'
+#                because the same filename can carry new content when artwork
+#                is updated without renaming the file.
+#   /*.png     — Background and other unversioned images: same 24-hour policy.
+#   /index.html — Always revalidate so users get the current entry point.
 
 /*
   X-Content-Type-Options: nosniff
@@ -16,10 +21,10 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /sprites/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400
 
 /living-harbor-background.png
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400
 
 /index.html
   Cache-Control: no-cache, must-revalidate

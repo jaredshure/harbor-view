@@ -45,6 +45,11 @@ export function selectDisplayShip(
     if (current !== undefined) return { ship: current, newMmsi: currentMmsi };
   }
 
-  // Select the first qualifying ship (deterministic ordering)
-  return { ship: candidates[0], newMmsi: candidates[0].mmsi };
+  // Prefer outbound ships (generally eastward: COG in [0, 180])
+  const outbound = candidates.filter(
+    v => v.course_over_ground !== null &&
+         v.course_over_ground >= 0 && v.course_over_ground <= 180,
+  );
+  const preferred = outbound.length > 0 ? outbound[0] : candidates[0];
+  return { ship: preferred, newMmsi: preferred.mmsi };
 }
