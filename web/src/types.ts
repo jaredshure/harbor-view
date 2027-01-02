@@ -61,10 +61,27 @@ export interface Aircraft {
 /**
  * Unified vessel object for simulation (combines position + identity + voyage).
  * Live data will keep these separate; the frontend merges them at display time.
+ *
+ * Extended optional fields hold enriched identity and voyage data available
+ * from vessel registries or simulated scenarios. All are optional so existing
+ * tests and callers that omit them remain valid.
  */
 export interface SimVessel extends VesselPosition, VesselIdentity {
   destination: string | null;
   origin: string | null;
+
+  // Enriched vessel identity (from registry or simulated)
+  cruise_line?: string;
+  year_built?: number;
+  passenger_capacity?: number;
+  stateroom_count?: number;
+  crew_count?: number;
+
+  // Voyage data (separate from AIS position; scheduled or estimated)
+  departed_port?: string;
+  departed_time?: string;
+  next_port?: string;
+  next_port_time?: string;
 }
 
 /**

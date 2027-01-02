@@ -116,7 +116,7 @@ function buildHUD(): void {
 
   const scenarioPicker = document.createElement('div');
   scenarioPicker.style.cssText = `
-    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
     text-align: center; pointer-events: auto;
   `;
 
@@ -147,7 +147,7 @@ function buildHUD(): void {
     color: rgba(200,215,220,0.50); font-size: 10px; text-align: right;
     line-height: 1.6; text-shadow: 0 1px 2px rgba(0,0,0,0.5);
   `;
-  hints.innerHTML = `Tab / V — switch view<br>← → — scenario<br>F — fullscreen<br>P — presentation`;
+  hints.innerHTML = `Tab / V — switch view<br>← → / 1–7 — scenario<br>F — fullscreen<br>P — presentation`;
 
   overlay.appendChild(viewLabel);
   overlay.appendChild(scenarioPicker);
@@ -223,10 +223,12 @@ document.addEventListener('keydown', (e: KeyboardEvent) => {
     case 'P':
       setPresentationMode(!presentationMode);
       break;
-    default:
-      if (e.key >= '1' && e.key <= '6') {
-        applyScenario(parseInt(e.key, 10) - 1);
+    default: {
+      const digit = parseInt(e.key, 10);
+      if (digit >= 1 && digit <= SCENARIOS.length) {
+        applyScenario(digit - 1);
       }
+    }
   }
 });
 

@@ -147,6 +147,47 @@ function aircraftDense(tsMs: number): Aircraft[] {
   ];
 }
 
+// ─── Disney Dream vessel builder ─────────────────────────────────────────────
+
+/**
+ * Build a fully-enriched Disney Dream vessel for the showcase scenario.
+ * Capacity and crew from published specs; voyage data are simulated examples.
+ * Source: https://d23.com/a-to-z/disney-dream/
+ */
+function disneyDream(tsMs: number): SimVessel {
+  return {
+    mmsi: '338234567',
+    name: 'DISNEY DREAM',
+    vessel_type: 'cruise',
+    ais_type_code: 35,
+    call_sign: 'WDZT',
+    flag: 'US',
+    length_m: 340,
+    // Position: mid-corridor, heading east (departing toward Nassau)
+    latitude: 26.1150,
+    longitude: -80.0680,
+    heading_deg: 90,
+    course_over_ground: 90,
+    speed_over_ground: 14.0,
+    nav_status: 'underway',
+    position_timestamp: tsMs,
+    // AIS voyage
+    destination: 'NASSAU',
+    origin: 'PORT EVERGLADES',
+    // Enriched identity
+    cruise_line: 'Disney Cruise Line',
+    year_built: 2011,
+    passenger_capacity: 4000,
+    stateroom_count: 1250,
+    crew_count: 1458,
+    // Simulated voyage schedule (not verified sailings)
+    departed_port: 'Fort Everglades',
+    departed_time: 'Jan 2, 4:00 PM',
+    next_port: 'Nassau, Bahamas',
+    next_port_time: 'Jan 3, 8:00 AM',
+  };
+}
+
 // ─── Scenario definitions ────────────────────────────────────────────────────
 
 export interface Scenario {
@@ -157,6 +198,22 @@ export interface Scenario {
 }
 
 export const SCENARIOS: Scenario[] = [
+  {
+    id: 'disney-dream',
+    label: 'Disney Dream',
+    description: 'Disney Dream departing Port Everglades for Nassau. Showcases the approved sprite and information bar.',
+    makeSnapshot() {
+      const now = Date.now();
+      return {
+        snapshot_at: now,
+        vessels: [
+          disneyDream(now),
+          ...commercialFleet(now).slice(0, 3),
+        ],
+        aircraft: aircraftFew(now).slice(0, 1),
+      };
+    },
+  },
   {
     id: 'empty',
     label: 'Empty Harbor',
@@ -226,7 +283,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         snapshot_at: now,
         vessels: [
-          vessel('369100001', 'OCEAN MAJESTY',  'cruise', POS.OCEAN_MAJESTY_STALE_POS, stale),
+          { ...disneyDream(stale), longitude: -80.0500 }, // shifted slightly east
           vessel('369200001', 'MAERSK HORIZON', 'cargo',  POS.MAERSK_HORIZON,          stale),
           vessel('369200002', 'EVER GRANITE',   'cargo',  POS.EVER_GRANITE,            stale),
           vessel('369400001', 'HARBOR KING',    'tug',    POS.HARBOR_KING,             now),
@@ -245,8 +302,8 @@ export const SCENARIOS: Scenario[] = [
       return {
         snapshot_at: now,
         vessels: [
-          vessel('369100001', 'OCEAN MAJESTY',  'cruise', POS.OCEAN_MAJESTY_FULL,       now),
-          vessel('369100002', 'CARIBBEAN STAR', 'cruise', POS.CARIBBEAN_STAR_FULL,      now),
+          vessel('369100001', 'OCEAN MAJESTY',  'cruise', POS.OCEAN_MAJESTY_FULL,  now),
+          vessel('369100002', 'CARIBBEAN STAR', 'cruise', POS.CARIBBEAN_STAR_FULL, now),
           ...commercialFleet(now),
         ],
         aircraft: aircraftDense(now),
@@ -255,4 +312,4 @@ export const SCENARIOS: Scenario[] = [
   },
 ];
 
-export const DEFAULT_SCENARIO_INDEX = 2; // multi-cruise
+export const DEFAULT_SCENARIO_INDEX = 0; // Disney Dream

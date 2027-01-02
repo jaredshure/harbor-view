@@ -28,13 +28,39 @@ export const CHART = {
  */
 export const LIVING_HARBOR = {
   /**
-   * URL of the background photograph. Set to a non-null string to use a
-   * real image. null → canvas-drawn placeholder sky/ocean.
+   * URL of the approved background painting.
+   * null → canvas-drawn placeholder sky/ocean.
    */
-  BACKGROUND_IMAGE_URL: null as string | null,
+  BACKGROUND_IMAGE_URL: '/living-harbor-background.png' as string | null,
 
-  /** Horizon line position as a fraction of canvas height from the top. */
-  horizonFrac: 0.52,
+  /**
+   * Horizon line position as a fraction of canvas height from the top.
+   * Derived from the approved background painting (1670 × 941).
+   */
+  horizonFrac: 0.41,
+
+  /**
+   * Ship waterline position as a fraction of canvas height.
+   * The bottom of the hull sprite is placed here. Ships at this depth
+   * appear in the open ocean area above the surf/beach foreground.
+   */
+  waterlineFrac: 0.545,
+
+  /**
+   * Visible sprite width as a fraction of canvas width.
+   * Measured from the actual non-transparent pixel bounds of the sprite,
+   * not the full padded PNG dimensions.
+   */
+  shipWidthFrac: 0.30,
+
+  /**
+   * Horizontal corridor: the longitude viewing zone maps linearly to
+   * this x range within the canvas (as canvas-width fractions).
+   * Keeping the right end before the hotel/beach area (≈ 0.62) ensures
+   * ships are always composited over open ocean.
+   */
+  corridorXStart: 0.04,
+  corridorXEnd:   0.62,
 
   /**
    * A cruise ship must be within this geographic zone to qualify for display.
@@ -48,30 +74,14 @@ export const LIVING_HARBOR = {
   },
 
   /**
-   * Longitude range that maps to the full canvas width.
-   * Ships at frameLonLeft appear at the left edge; frameLonRight at the right edge.
-   * Should match VIEWING_ZONE min/max for the frame to contain all qualifying ships.
+   * Longitude range that maps across the full corridor.
+   * Should match VIEWING_ZONE min/max.
    */
   frameLonLeft:  -80.12,
   frameLonRight: -79.95,
 
-  /**
-   * Vertical position as a fraction of canvas height.
-   * Ships near frameLonLeft (close, western) appear lower; ships near
-   * frameLonRight (distant, eastern) appear higher (closer to horizon).
-   */
-  shipNearVerticalFrac: 0.80,
-  shipFarVerticalFrac:  0.63,
-
-  /**
-   * Sprite height as a fraction of canvas height.
-   * Close ships appear larger; distant ships smaller.
-   */
-  shipNearSizeFrac: 0.12,
-  shipFarSizeFrac:  0.04,
-
-  /** Height of the info bar strip in CSS pixels at 1080p. */
-  infoBarHeight: 72,
+  /** Info bar height as a fraction of canvas height. */
+  infoBarHeightFrac: 0.075,
 } as const;
 
 export const ANIMATION = {
