@@ -77,6 +77,43 @@ a wall over the one that packs in the most information.
 - Don't commit secrets, API keys, or credentials. Use environment
   variables and document them in `docs/`.
 
+## Harbor View 2.0 Web Application
+
+Harbor View 2.0 is a TypeScript + Vite web app that lives in `web/`. It
+coexists with the Python 1.x implementation — both are in the same repo,
+neither replaces the other.
+
+### Key conventions for the web app
+
+- **No external npm runtime dependencies.** All rendering is pure Canvas 2D
+  API. Only `vite` and `typescript` are dev dependencies.
+- **Normalized data contract** lives in `web/src/types.ts`. All simulated
+  and live data must conform to those interfaces, not to the Python
+  `Vessel` dataclass.
+- **Three deployment configurations** are supported and must all work with
+  the same frontend code. The frontend never knows which configuration is
+  running:
+  - *Config A (cloud-only)*: any always-on process pushes data to Cloudflare.
+  - *Config B (Pi-local)*: the Raspberry Pi runs the Python collector and
+    pushes to Cloudflare while also driving its local display.
+  - *Config C (hybrid)*: local RTL-SDR receivers supplement internet sources.
+- **Simulated data mode** (the `web/src/simulation/` module) is the only
+  data source for M1 and must remain a supported development mode at all
+  future milestones. Never hit live data sources in the test suite.
+- **Geographic calibration** for the Living Harbor view lives in
+  `web/src/config.ts` under `LIVING_HARBOR`. All calibration constants
+  are replaceable without code changes.
+- **TypeScript strict mode** is required. `tsc --noEmit` must produce zero
+  errors before any commit to the web app.
+- The web app is built with `npm run build` inside `web/`. The output goes
+  to `web/dist/` which is gitignored.
+
+### Style for TypeScript
+
+- No comments unless the WHY is non-obvious.
+- Type everything — no `any` except where unavoidable.
+- Keep functions short and named clearly.
+
 ## Workflow expectations
 
 - Work through `TASKS.md` in order. Mark tasks as completed where the

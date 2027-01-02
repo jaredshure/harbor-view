@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Harbor View — ambient coastal art display">
+  <title>Harbor View</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+    #app {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="harbor-canvas"></canvas>
+  </div>
+  <noscript>
+    <p style="color:#fff;padding:2rem;font-family:Georgia,serif;">
+      Harbor View requires JavaScript to display the animated coastal scene.
+    </p>
+  </noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
