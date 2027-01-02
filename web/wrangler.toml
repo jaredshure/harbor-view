@@ -1,5 +1,33 @@
-# Cloudflare Pages configuration — Harbor View web application
-# Deploy with: wrangler pages deploy dist
-# NOTE: Do not add account_id here. Set it via CLOUDFLARE_ACCOUNT_ID env var.
+# Cloudflare Pages configuration — Harbor View 2.0 web application
+#
+# ── Deploying manually (one-off or from CI) ──────────────────────────────────
+#
+#   cd web
+#   npm run build                          # outputs to web/dist/
+#   CLOUDFLARE_ACCOUNT_ID=<your-id> \
+#     npx wrangler pages deploy dist \
+#     --project-name harbor-view-web       # creates the project on first run
+#
+# ── Deploying via GitHub (recommended) ───────────────────────────────────────
+#
+# Connect this repository in the Cloudflare Pages dashboard
+# (Workers & Pages → Create → Pages → Connect to Git).
+# Use these settings:
+#
+#   Framework preset:      None
+#   Build command:         npm run build
+#   Build output dir:      dist
+#   Root directory:        web
+#   Node.js version:       20 (or "20" in Environment Variables as NODE_VERSION)
+#
+# Preview deployments are created automatically for every push to any branch.
+# Production is from the branch you designate in the Pages settings.
+#
+# ── What NOT to do ───────────────────────────────────────────────────────────
+#
+# Do NOT add account_id here. Set it via CLOUDFLARE_ACCOUNT_ID env var.
+# Do NOT deploy into the existing HHVBP Cloudflare account.
+# This project is a separate, independent Pages project.
+
 name = "harbor-view-web"
 pages_build_output_dir = "dist"

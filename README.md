@@ -32,28 +32,87 @@ npm run dev
 ```
 
 Open http://localhost:5173. Controls:
-- **Tab** — switch between Living Harbor and Harbor & Air
-- **← →** — cycle through simulated scenarios
-- **F** or double-click — toggle full-screen
-- **Escape** — show/hide the scenario picker
 
-### Building for deployment
+| Key | Action |
+|-----|--------|
+| **Tab** / **V** | Switch between Living Harbor and Harbor & Air |
+| **← →** | Cycle through simulated scenarios |
+| **1–7** | Jump directly to a scenario |
+| **F** | Toggle full-screen |
+| **P** | Toggle presentation mode (hides development controls) |
+| Touch: tap | Switch view |
+| Touch: swipe | Previous / next scenario |
+
+Add `?mode=present` to the URL to start in presentation mode (kiosk use).
+
+### Running tests
 
 ```bash
-cd web
-npm run build        # outputs to web/dist/
-npm run preview      # preview the production build
+# TypeScript unit tests (28 tests)
+cd web && npm test
+
+# TypeScript type check
+cd web && npm run typecheck
+
+# Python regression tests (165 tests)
+cd <repo-root> && PYTHONPATH=src python -m pytest tests/
 ```
 
-Deployment target: Cloudflare Pages. See `web/wrangler.toml` for
-configuration. Do not add account credentials to that file — set
-`CLOUDFLARE_ACCOUNT_ID` as an environment variable.
+### Building for Cloudflare Pages
 
-### Simulated scenarios (M1)
+**Build:**
+```bash
+cd web
+npm run build        # typecheck + vite build → web/dist/
+npm run preview      # preview at http://localhost:4173
+```
 
-M1 uses deterministic simulated data only (no live data). Six scenarios:
-`empty`, `single-arrival`, `multi-cruise`, `air-traffic`, `stale`, `all`.
+**Deploy manually** (one-off or from a CI script):
+```bash
+cd web
+CLOUDFLARE_ACCOUNT_ID=<your-account-id> \
+  npx wrangler pages deploy dist \
+  --project-name harbor-view-web
+```
+This creates the Pages project on first run. Subsequent pushes from the
+same working tree update it.
+
+**Deploy via GitHub** (recommended for continuous deployment):
+1. Go to the Cloudflare Pages dashboard → **Workers & Pages → Create → Pages → Connect to Git**.
+2. Select this repository.
+3. Set the build configuration:
+   - **Framework preset:** None
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist`
+   - **Root directory (advanced):** `web`
+   - **Node.js compatibility:** add `NODE_VERSION = 20` under *Environment variables*
+4. Save and deploy.
+
+Every push to the branch you designate (e.g. `main`) triggers a production
+deployment. Pushes to other branches get automatically-generated preview URLs.
+
+> **Do not deploy into the existing HHVBP Cloudflare account.**
+> Create a new Pages project in a separate account or sub-account.
+> Never add `account_id` to `wrangler.toml` — use the `CLOUDFLARE_ACCOUNT_ID`
+> environment variable instead.
+
+### Simulated scenarios (M1.5)
+
+M1.5 uses deterministic simulated data only (no live data). Seven scenarios:
+
+| # | Label | Description |
+|---|-------|-------------|
+| 1 | Disney Dream | Disney Dream departing Port Everglades — showcases the approved sprite and information bar |
+| 2 | Empty Harbor | No cruise ships visible; ocean painting only |
+| 3 | Single Arrival | OCEAN MAJESTY approaching from the east |
+| 4 | Multi Cruise | Two cruise ships; single-ship selection logic retains one |
+| 5 | Air Traffic | Dense FLL approach traffic; no cruise ships in Living Harbor |
+| 6 | Stale Data | Disney Dream with 9-minute-old position (past the DR cap) |
+| 7 | Full Fleet | All vessels and aircraft, all positions fresh |
+
 Scenarios are defined in `web/src/simulation/scenarios.ts`.
+All simulated ship and aircraft positions are deterministic: the same scenario
+always produces the same geographic coordinates.
 
 ---
 

@@ -43,8 +43,9 @@ export const LIVING_HARBOR = {
    * Ship waterline position as a fraction of canvas height.
    * The bottom of the hull sprite is placed here. Ships at this depth
    * appear in the open ocean area above the surf/beach foreground.
+   * Calibrated against the approved reference mockup: hull bottom ≈ 52%.
    */
-  waterlineFrac: 0.545,
+  waterlineFrac: 0.52,
 
   /**
    * Visible sprite width as a fraction of canvas width.
